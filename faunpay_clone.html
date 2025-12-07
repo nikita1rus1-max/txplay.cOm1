@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FaunPay — демо маркетплейс</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#95a0b8; --text:#e6eef8; --accent:#7c5cff; --glass: rgba(255,255,255,0.04);
+    }
+    [data-theme='light']{ --bg: #f4f7fb; --card:#ffffff; --muted:#58607a; --text:#0b1724; --accent:#6b46ff; --glass: rgba(11,23,36,0.04); }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:linear-gradient(180deg,var(--bg), #071026); color:var(--text);}
+
+    .app{min-height:100vh;display:flex;flex-direction:column}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;background:linear-gradient(0deg, transparent, rgba(0,0,0,0.05));backdrop-filter: blur(6px);} 
+    .brand{display:flex;gap:12px;align-items:center;font-weight:700;font-size:18px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent), #ff7ab6);display:flex;align-items:center;justify-content:center;box-shadow: 0 6px 24px rgba(0,0,0,0.4);}
+    .logo span{font-size:20px}
+
+    main{flex:1;padding:28px}
+    .controls{display:flex;gap:12px;align-items:center}
+    button{cursor:pointer;border:0;padding:10px 14px;border-radius:10px;background:var(--glass);color:var(--text);font-weight:600}
+    .accent{background:linear-gradient(90deg,var(--accent), #ff7ab6);color:white;box-shadow: 0 6px 20px rgba(92,73,255,0.12)}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;margin-top:22px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);display:flex;flex-direction:column;gap:8px}
+    .thumb{height:140px;border-radius:8px;object-fit:cover;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:600}
+    .meta{display:flex;justify-content:space-between;align-items:center}
+    .title{font-weight:700}
+    .seller{font-size:13px;color:var(--muted)}
+    .desc{font-size:13px;color:var(--muted);min-height:36px}
+    .price{font-weight:800}
+
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.5);display:flex;align-items:center;justify-content:center;z-index:20}
+    .modal{width:100%;max-width:520px;background:var(--card);padding:18px;border-radius:12px;box-shadow:0 12px 48px rgba(2,6,23,0.6)}
+    .field{display:flex;flex-direction:column;margin-bottom:12px}
+    label{font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,textarea,select{padding:10px;border-radius:8px;border:0;background:var(--glass);color:var(--text);outline:none}
+    textarea{min-height:90px}
+
+    .topbar{display:flex;gap:12px;align-items:center}
+    .nick{font-weight:700}
+
+    .empty{padding:28px;border-radius:12px;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);text-align:center;color:var(--muted)}
+
+    footer{padding:12px 28px;color:var(--muted);font-size:13px}
+
+    .theme-toggle{display:inline-flex;align-items:center;gap:10px}
+
+    /* small helpers */
+    .row{display:flex;gap:8px}
+    .pill{padding:6px 10px;border-radius:999px;background:var(--glass);font-weight:600}
+    .sold{opacity:0.6;text-decoration:line-through}
+
+    @media (max-width:520px){.brand{font-size:15px}.logo{width:36px;height:36px}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app" data-theme="dark">
+    <header>
+      <div class="brand">
+        <div class="logo"><span>FP</span></div>
+        <div>
+          <div>FaunPay — демо</div>
+          <div style="font-size:12px;color:var(--muted);">Маркетплейс для бесплатных товаров</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="topbar" id="userbar" style="display:none">
+          <div class="nick" id="currentNick"></div>
+          <div class="pill" id="itemsCount">0 items</div>
+        </div>
+        <div class="theme-toggle">
+          <button id="themeBtn" title="Сменить тему">Тема</button>
+        </div>
+        <button id="postBtn" class="accent" style="display:none">Выставить товар</button>
+        <button id="logoutBtn" style="display:none">Выйти</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="mainStage">
+        <div id="welcome" class="empty">
+          <h2>Добро пожаловать!</h2>
+          <p>Пожалуйста, войдите с ником, чтобы продолжить. Ники уникальны: если ник уже занят — появится ошибка.</p>
+          <p style="margin-top:8px;color:var(--muted);">После входа вы сможете выставлять товары — другие пользователи смогут забрать их бесплатно.</p>
+          <div style="margin-top:12px"><button id="openLogin">Войти</button></div>
+        </div>
+
+        <div id="itemsList" style="display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3>Главная — товары</h3>
+            <div style="color:var(--muted);font-size:13px">Сорт: <select id="sortSelect"><option value="new">Сначала новые</option><option value="old">Сначала старые</option></select></div>
+          </div>
+
+          <div id="grid" class="grid"></div>
+          <div id="noItems" style="display:none;margin-top:16px" class="empty">Пока ничего не выставлено — будьте первым!</div>
+        </div>
+      </div>
+    </main>
+
+    <footer>Демо-версия — всё работает локально в вашем браузере (localStorage). Ник и товары сохраняются на этом устройстве.</footer>
+  </div>
+
+  <!-- LOGIN MODAL -->
+  <div id="loginModal" class="modal-backdrop" style="display:none">
+    <div class="modal">
+      <h3>Вход / регистрация</h3>
+      <div class="field">
+        <label>Выберите ник (уникально)</label>
+        <input id="nickInput" placeholder="например: cool_seller" />
+        <div id="nickError" style="color:#ffb4b4;margin-top:8px;display:none"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button id="cancelLogin">Отмена</button>
+        <button id="confirmLogin" class="accent">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST ITEM MODAL -->
+  <div id="postModal" class="modal-backdrop" style="display:none">
+    <div class="modal">
+      <h3>Выставить товар</h3>
+      <div class="field"><label>Название</label><input id="iTitle" /></div>
+      <div class="field"><label>Описание</label><textarea id="iDesc"></textarea></div>
+      <div class="field"><label>Ссылка на изображение (опционально)</label><input id="iImg" placeholder="https://...jpg"/></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button id="cancelPost">Отмена</button>
+        <button id="confirmPost" class="accent">Опубликовать</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Простая модель данных в localStorage
+    const storage = {
+      get(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}},
+      set(key,val){localStorage.setItem(key, JSON.stringify(val))}
+    }
+
+    // init
+    const app = document.getElementById('app');
+    const loginModal = document.getElementById('loginModal');
+    const postModal = document.getElementById('postModal');
+    const openLogin = document.getElementById('openLogin');
+    const nickInput = document.getElementById('nickInput');
+    const confirmLogin = document.getElementById('confirmLogin');
+    const cancelLogin = document.getElementById('cancelLogin');
+    const nickError = document.getElementById('nickError');
+    const postBtn = document.getElementById('postBtn');
+    const confirmPost = document.getElementById('confirmPost');
+    const cancelPost = document.getElementById('cancelPost');
+    const iTitle = document.getElementById('iTitle');
+    const iDesc = document.getElementById('iDesc');
+    const iImg = document.getElementById('iImg');
+    const grid = document.getElementById('grid');
+    const itemsList = document.getElementById('itemsList');
+    const welcome = document.getElementById('welcome');
+    const userbar = document.getElementById('userbar');
+    const currentNick = document.getElementById('currentNick');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const itemsCount = document.getElementById('itemsCount');
+    const noItems = document.getElementById('noItems');
+    const themeBtn = document.getElementById('themeBtn');
+    const sortSelect = document.getElementById('sortSelect');
+
+    function uid(){return Math.random().toString(36).slice(2,9)}
+
+    function ensureStorage(){ if(!storage.get('users')) storage.set('users', []);
+      if(!storage.get('items')) storage.set('items', []);
+    }
+    ensureStorage();
+
+    function getCurrent(){return storage.get('currentNick')}
+    function setCurrent(n){storage.set('currentNick', n)}
+    function clearCurrent(){localStorage.removeItem('currentNick')}
+
+    function openLoginModal(){nickError.style.display='none';nickInput.value='';loginModal.style.display='flex';nickInput.focus()}
+    function closeLoginModal(){loginModal.style.display='none'}
+
+    openLogin.addEventListener('click', openLoginModal);
+    cancelLogin.addEventListener('click', ()=>{closeLoginModal()});
+
+    confirmLogin.addEventListener('click', ()=>{
+      const nick = (nickInput.value||'').trim();
+      if(!nick){nickError.style.display='block';nickError.textContent='Ник не может быть пустым';return}
+      const users = storage.get('users')||[];
+      if(users.includes(nick)){
+        nickError.style.display='block';nickError.textContent='Ошибка: ник занят. Попробуйте другой.';return
+      }
+      users.push(nick); storage.set('users', users); setCurrent(nick); closeLoginModal(); refreshUI();
+    });
+
+    function refreshUI(){
+      const nick = getCurrent();
+      if(nick){
+        welcome.style.display='none'; itemsList.style.display='block'; postBtn.style.display='inline-block'; logoutBtn.style.display='inline-block'; userbar.style.display='flex'; currentNick.textContent = nick; document.getElementById('mainStage').scrollIntoView();
+      } else {
+        welcome.style.display='block'; itemsList.style.display='none'; postBtn.style.display='none'; logoutBtn.style.display='none'; userbar.style.display='none';
+      }
+      renderItems();
+    }
+
+    // posting
+    postBtn.addEventListener('click', ()=>{iTitle.value='';iDesc.value='';iImg.value='';postModal.style.display='flex';iTitle.focus()});
+    cancelPost.addEventListener('click', ()=>{postModal.style.display='none'});
+    confirmPost.addEventListener('click', ()=>{
+      const title = (iTitle.value||'').trim();
+      if(!title){alert('Нужно название');return}
+      const desc = (iDesc.value||'').trim();
+      const img = (iImg.value||'').trim();
+      const items = storage.get('items')||[];
+      const it = {id: uid(), title, desc, img, seller: getCurrent(), created: Date.now(), sold:false, buyer:null};
+      items.push(it); storage.set('items', items); postModal.style.display='none'; renderItems();
+    });
+
+    function renderItems(){
+      const items = (storage.get('items')||[]).slice();
+      const sort = sortSelect.value;
+      items.sort((a,b)=> sort==='new' ? b.created - a.created : a.created - b.created);
+      grid.innerHTML='';
+      if(items.length===0){ noItems.style.display='block' } else { noItems.style.display='none' }
+      items.forEach(it=>{
+        const card = document.createElement('div'); card.className='card';
+        const thumb = document.createElement('div'); thumb.className='thumb';
+        if(it.img) { const img = document.createElement('img'); img.src = it.img; img.alt='thumb'; img.style.width='100%'; img.style.height='140px'; img.style.borderRadius='8px'; img.style.objectFit='cover'; thumb.appendChild(img);} else { thumb.textContent = it.title.charAt(0).toUpperCase() }
+        const title = document.createElement('div'); title.className='title'; title.textContent = it.title + (it.sold? ' — ПРОДАН':''); if(it.sold) title.classList.add('sold');
+        const desc = document.createElement('div'); desc.className='desc'; desc.textContent = it.desc || '\u00A0';
+        const meta = document.createElement('div'); meta.className='meta';
+        const seller = document.createElement('div'); seller.className='seller'; seller.textContent = 'Продавец: ' + it.seller + (it.sold ? (' • Купил: '+it.buyer) : '');
+        const actions = document.createElement('div'); actions.style.display='flex'; actions.style.gap='8px';
+        const btn = document.createElement('button'); btn.textContent = it.sold ? 'Удалить' : 'Забрать (бесплатно)';
+        btn.onclick = ()=>{
+          const current = getCurrent();
+          if(!current){ alert('Войдите, чтобы забрать товар'); openLoginModal(); return }
+          const itemsAll = storage.get('items')||[];
+          const idx = itemsAll.findIndex(x=>x.id===it.id);
+          if(idx===-1) return;
+          if(itemsAll[idx].sold){ // удалить
+            if(itemsAll[idx].seller === current){ itemsAll.splice(idx,1); storage.set('items', itemsAll); renderItems(); } else { // someone else already bought
+              alert('Товар уже куплен');
+            }
+            return;
+          }
+          // mark sold
+          itemsAll[idx].sold = true; itemsAll[idx].buyer = current; storage.set('items', itemsAll); renderItems();
+        };
+        actions.appendChild(btn);
+        meta.appendChild(seller); meta.appendChild(actions);
+        card.appendChild(thumb); card.appendChild(title); card.appendChild(desc); card.appendChild(meta);
+        grid.appendChild(card);
+      })
+      // update items count
+      const myItems = (storage.get('items')||[]).filter(i=>i.seller===getCurrent()).length;
+      itemsCount.textContent = myItems + ' шт.';
+    }
+
+    // logout
+    logoutBtn.addEventListener('click', ()=>{if(confirm('Выйти?')){clearCurrent();refreshUI()}});
+
+    // theme
+    function applyTheme(t){app.setAttribute('data-theme', t); storage.set('theme', t)}
+    themeBtn.addEventListener('click', ()=>{ const cur = storage.get('theme')||'dark'; applyTheme(cur==='dark'?'light':'dark') });
+    (function(){ const t = storage.get('theme')||'dark'; applyTheme(t); })();
+
+    // sort change
+    sortSelect.addEventListener('change', renderItems);
+
+    // on load
+    (function(){ refreshUI();
+      // if already logged in, show list
+      if(getCurrent()){
+        // nothing
+      }
+    })();
+
+    // small helper: detect stale users list and remove nicks that don't own any items and not current? (kept simple)
+  </script>
+</body>
+</html>
